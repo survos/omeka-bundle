@@ -300,6 +300,23 @@ class ArchiveService
 }
 ```
 
+## Serving Omeka PDFs to pdf.js
+
+Browsers block pdf.js from loading a PDF on another origin unless that site sends CORS headers, and many
+Omeka installs (omeka.lib.jmu.edu, for one) do not. The bundle serves the files from the host app instead:
+
+```yaml
+# config/packages/survos_omeka.yaml
+survos_omeka:
+    pdf_proxy:
+        sources:
+            jmu-snp-rapp: 'https://omeka.lib.jmu.edu/erp/files/original/'
+```
+
+A row's `pdfUrl` is then `/omeka-pdf/jmu-snp-rapp/<file hash>.pdf` (route `survos_omeka_pdf`). The first request
+downloads the file into `cache/omeka/<source>/files/` of the app's `DataPaths` (the app's kernel cache when it has no `DataPaths`; `cache_dir` overrides both); later requests, including Range requests, are served from disk. Only the
+listed sources and hex file names are served, and files over `max_bytes` (default 100 MB) are refused.
+
 ## Fluent Payload Builder
 
 ```php

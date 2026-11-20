@@ -31,6 +31,7 @@
         "symfony/http-kernel": "^8.1",
         "symfony/messenger": "^8.1",
         "symfony/mime": "^8.1",
+        "symfony/routing": "^8.1",
         "survos/data-contracts": "^2.5"
     },
     "require-dev": {

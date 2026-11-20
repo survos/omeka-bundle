@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Survos\OmekaBundle;
 
+use Survos\DataContracts\Path\DataPaths;
 use Survos\OmekaBundle\Client\OmekaClient;
 use Survos\OmekaBundle\Client\OmekaClientRegistry;
 use Survos\OmekaBundle\Command\OmekaCrawlCommand;
@@ -17,6 +18,7 @@ use Survos\OmekaBundle\Command\OmekaListPropertiesCommand;
 use Survos\OmekaBundle\Command\OmekaListResourceTemplatesCommand;
 use Survos\OmekaBundle\Command\OmekaListVocabulariesCommand;
 use Survos\OmekaBundle\Command\OmekaSyncCommand;
+use Survos\OmekaBundle\Controller\OmekaPdfController;
 use Survos\OmekaBundle\Crawler\OmekaDirectoryParser;
 use Survos\OmekaBundle\Crawler\OmekaPublicCrawler;
 use Survos\OmekaBundle\MessageHandler\OmekaCrawlMessageHandler;
@@ -24,6 +26,7 @@ use Symfony\Component\Cache\Adapter\FilesystemTagAwareAdapter;
 use Symfony\Component\Config\Definition\Configurator\DefinitionConfigurator;
 use Symfony\Component\DependencyInjection\Argument\TaggedIteratorArgument;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Component\DependencyInjection\Reference;
@@ -87,6 +90,24 @@ final class SurvosOmekaBundle extends AbstractBundle
                             ->useAttributeAsKey('name')
                             ->scalarPrototype()->end()
                             ->info('Default request headers for crawler requests, e.g. Accept-Encoding: identity for WAFs that 429 the bare "gzip" Symfony HttpClient sends')
+                        ->end()
+                    ->end()
+                ->end()
+                ->arrayNode('pdf_proxy')
+                    ->addDefaultsIfNotSet()
+                    ->children()
+                        ->arrayNode('sources')
+                            ->useAttributeAsKey('name')
+                            ->scalarPrototype()->end()
+                            ->info('Source name => URL prefix of an Omeka site\'s original files, e.g. jmu: https://omeka.lib.jmu.edu/erp/files/original/. Served at /omeka-pdf/<name>/<hash>.pdf')
+                        ->end()
+                        ->scalarNode('cache_dir')
+                            ->defaultNull()
+                            ->info('Where downloaded PDFs are kept, as <dir>/<source>/files/. Default: cache/omeka of the app\'s DataPaths, else the kernel cache. The files can always be fetched again')
+                        ->end()
+                        ->integerNode('max_bytes')
+                            ->defaultValue(100_000_000)
+                            ->min(1)
                         ->end()
                     ->end()
                 ->end()
@@ -209,6 +230,17 @@ final class SurvosOmekaBundle extends AbstractBundle
         $builder->autowire(OmekaDirectoryParser::class)
             ->setAutoconfigured(true)
             ->setArgument('$httpClient', new Reference('omeka.http_client'));
+
+        // Same-origin PDF proxy for pdf.js; routes come from the #[Route] attribute (routing.controllers).
+        $builder->autowire(OmekaPdfController::class)
+            ->setAutoconfigured(true)
+            ->addTag('controller.service_arguments')
+            ->setArgument('$sources', $config['pdf_proxy']['sources'])
+            ->setArgument('$maxBytes', $config['pdf_proxy']['max_bytes'])
+            ->setArgument('$httpClient', new Reference('http_client'))
+            ->setArgument('$fallbackDir', '%kernel.cache_dir%/omeka_pdf')
+            ->setArgument('$cacheDir', $config['pdf_proxy']['cache_dir'])
+            ->setArgument('$dataPaths', new Reference(DataPaths::class, ContainerInterface::IGNORE_ON_INVALID_REFERENCE));
 
         // Messenger handler — autoconfiguration picks up #[AsMessageHandler]
         $builder->autowire(OmekaCrawlMessageHandler::class)
