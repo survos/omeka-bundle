@@ -19,6 +19,7 @@
         }
     ],
     "require": {
+        "survos/kit-bundle": "^2.45",
         "php": "^8.5",
         "survos/core-bundle": "^2.5",
         "survos/jsonl-bundle": "^2.5",

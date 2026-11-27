@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Survos\OmekaBundle;
 
 use Survos\DataContracts\Path\DataPaths;
+use Survos\Kit\AbstractSurvosBundle;
+use Survos\Kit\Routing\ConfigurableRoutesInterface;
+use Survos\Kit\Traits\HasConfigurableRoutes;
 use Survos\OmekaBundle\Client\OmekaClient;
 use Survos\OmekaBundle\Client\OmekaClientRegistry;
 use Survos\OmekaBundle\Command\OmekaCrawlCommand;
@@ -33,13 +36,15 @@ use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\HttpClient\CachingHttpClient;
 use Symfony\Component\HttpClient\Retry\GenericRetryStrategy;
 use Symfony\Component\HttpClient\RetryableHttpClient;
-use Symfony\Component\HttpKernel\Bundle\AbstractBundle;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
-final class SurvosOmekaBundle extends AbstractBundle
+final class SurvosOmekaBundle extends AbstractSurvosBundle implements ConfigurableRoutesInterface
 {
+    use HasConfigurableRoutes;
+
     public function configure(DefinitionConfigurator $definition): void
     {
+        $this->addRouteOptions($definition->rootNode()->children(), '');
         $root = $definition->rootNode();
 
         $root
@@ -116,6 +121,8 @@ final class SurvosOmekaBundle extends AbstractBundle
 
     public function loadExtension(array $config, ContainerConfigurator $container, ContainerBuilder $builder): void
     {
+        parent::loadExtension($config, $container, $builder);
+
         $clients = $config['clients'] ?? [];
 
         if ([] === $clients) {
@@ -231,7 +238,7 @@ final class SurvosOmekaBundle extends AbstractBundle
             ->setAutoconfigured(true)
             ->setArgument('$httpClient', new Reference('omeka.http_client'));
 
-        // Same-origin PDF proxy for pdf.js; routes come from the #[Route] attribute (routing.controllers).
+        // Same-origin PDF proxy for pdf.js; routes come from HasConfigurableRoutes (survos_omeka.route_prefix).
         $builder->autowire(OmekaPdfController::class)
             ->setAutoconfigured(true)
             ->addTag('controller.service_arguments')
